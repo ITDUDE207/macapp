@@ -1,0 +1,52 @@
+name: Build MultiUse for macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    # GitHub-hosted macOS runner; produces an Apple Silicon build.
+    runs-on: macos-15
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pyinstaller
+
+      - name: Build app bundle
+        run: |
+          pyinstaller --noconfirm --clean --windowed --onedir \
+            --name "MultiUse" \
+            --add-data "eaglercraft-26.2-zeus-skins.html:." \
+            --add-data "plugins:plugins" \
+            --collect-submodules webview \
+            --hidden-import=pty \
+            --hidden-import=termios \
+            main.py
+
+      - name: Package app
+        run: |
+          cd dist
+          ditto -c -k --sequesterRsrc --keepParent MultiUse.app MultiUse-macOS-AppleSilicon.zip
+
+      - name: Upload app artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MultiUse-macOS-AppleSilicon
+          path: dist/MultiUse-macOS-AppleSilicon.zip
+          if-no-files-found: error
+          retention-days: 14
